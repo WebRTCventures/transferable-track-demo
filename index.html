@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare video processing on the main thread and in a Web Worker. See which media transfer path your browser actually supports.">
+  <title>Video processing without a busy UI | WebRTC.ventures demo</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar wrap">
+    <a class="brand" href="https://webrtc.ventures/" target="_blank" rel="noreferrer">WebRTC<span>.ventures</span></a>
+    <span class="eyebrow">BROWSER MEDIA LAB</span>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <div class="kicker">A SMALL, HONEST EXPERIMENT</div>
+      <h1>Video effects.<br><span>Room for your UI.</span></h1>
+      <p class="lede">Heavy video processing can compete with clicks, typing, and rendering. Move that work to a worker and compare what happens. Then check whether your browser can transfer the camera track itself.</p>
+      <p class="scope">The worker benefit already exists. Native track transfer is an additional way to connect a live camera to that worker.</p>
+    </section>
+
+    <section class="experiment" aria-labelledby="experiment-title">
+      <div class="section-heading"><h2 id="experiment-title">Try the difference</h2><span class="badge" id="state">Ready</span></div>
+      <div class="controls">
+        <label class="field">Input
+          <select id="source"><option value="synthetic">Animated sample · no camera</option><option value="camera">My camera · local only</option></select>
+        </label>
+        <label class="field load-field" for="load">Added processing work <strong><output id="load-value" for="load">20</output> ms / frame</strong>
+          <input id="load" type="range" min="0" max="40" step="5" value="20">
+        </label>
+        <div class="actions"><button id="start-main" class="button secondary">Run on main thread</button><button id="start-worker" class="button primary">Run in worker</button><button id="stop" class="button quiet" disabled>Stop</button></div>
+      </div>
+      <p class="control-help">The same grayscale effect runs in both modes. The slider adds deliberate CPU work to make scheduling visible; it does not simulate a particular AI model. Compare one mode at a time with the same settings.</p>
+      <div id="status" class="status" role="status" aria-live="polite">Start with the animated sample. No camera permission is needed.</div>
+      <div class="live-grid">
+        <section class="video-panel" aria-labelledby="output-title">
+          <div class="panel-heading"><h3 id="output-title">Processed output</h3><span id="path-short">Not running</span></div>
+          <div class="canvas-wrap" id="canvas-wrap"><canvas id="output" width="640" height="360" aria-label="Processed video output"></canvas><div id="placeholder">Choose a processing mode above.</div></div>
+          <p id="path-detail" class="path-detail">The active path will appear here. Synthetic input tests worker scheduling, not MediaStreamTrack transfer.</p>
+        </section>
+        <aside class="ui-panel" aria-labelledby="ui-title">
+          <h3 id="ui-title">How does the page feel?</h3>
+          <p>This indicator updates from JavaScript on the main thread.</p>
+          <div class="heartbeat" aria-label="Main-thread animation"><span id="heartbeat-dot"></span></div>
+          <label class="field" for="typing">Try typing while processing runs<input id="typing" type="text" placeholder="Are the controls responsive?" autocomplete="off"></label>
+          <button id="block-ui" class="button secondary" disabled>Block the main thread for 500 ms</button>
+          <p class="small">This deliberately freezes the UI. Watch the output counter: the worker can keep rendering when its input is independent of the main thread. A transferred-stream camera path may still stall.</p>
+          <video id="preview" muted autoplay playsinline hidden aria-label="Original camera preview" title="Original camera preview"></video>
+        </aside>
+      </div>
+      <div class="metrics" aria-label="Measurements for this run">
+        <div><span>OUTPUT RATE</span><strong id="fps">—</strong><small>frames / second</small></div>
+        <div><span>WORST UI TIMER DELAY</span><strong id="ui-delay">—</strong><small>ms · since this run began</small></div>
+        <div><span>FRAMES PROCESSED</span><strong id="frames">0</strong><small>counted in the active processor</small></div>
+        <div class="metric-note">Measurements describe this device and this run. They are not an end-to-end latency test. UI counters pause while the main thread is blocked.</div>
+      </div>
+    </section>
+
+    <section class="explanation">
+      <div><h2>What is the useful part?</h2><p>For background segmentation, face tracking, and other substantial JavaScript video effects, a worker gives processing a separate execution context. That can leave more time for the interface to respond.</p><p>Transferring a track lets a supported worker create its own <code>MediaStreamTrackProcessor</code>. It can avoid a main-thread frame pump. It does not make the effect cheaper, improve network conditions, or guarantee more frames per second.</p></div>
+      <div><h2>Read the path, not just the picture</h2><dl><dt>Native track transfer</dt><dd>The camera track is handed to the worker, which creates its own processor. This is the track-transfer experiment.</dd><dt>Transferred stream fallback</dt><dd>The processor is created on the main thread and its <code>ReadableStream</code> is handed to the worker. Effects and output run in the worker; input delivery can still depend on the main thread.</dd><dt>Animated sample</dt><dd>Frames are generated in the selected context. Useful for comparing worker scheduling without a camera, but not evidence that track transfer works.</dd></dl></div>
+    </section>
+    <details class="technical"><summary>How to interpret this experiment</summary><ol><li>Run the animated sample on the main thread, type in the field, and watch the moving indicator.</li><li>Run it in the worker with the same added work. Compare responsiveness and UI timer delay.</li><li>Press the 500 ms block button. It always blocks the UI; independent worker rendering can continue.</li><li>Choose your camera and run in the worker. The path label reports whether native track transfer succeeded or a stream fallback was used.</li></ol><p>All media stays in your browser. This page does not record, upload, or establish a WebRTC call. Camera capture requires HTTPS or localhost. Browser support differs; an unsupported camera path is reported rather than replaced with a synthetic result. Background tabs and device power settings affect scheduling.</p><p>Source references: <a href="https://www.w3.org/TR/mediacapture-streams/" target="_blank" rel="noreferrer">Media Capture and Streams</a>, <a href="https://www.w3.org/TR/mediacapture-transform/" target="_blank" rel="noreferrer">MediaStreamTrack processing</a>, and <a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/transferControlToOffscreen" target="_blank" rel="noreferrer">OffscreenCanvas transfer</a>.</p></details>
+  </main>
+  <footer class="wrap">A learning demo for the WebRTC.ventures blog. Feature detection beats browser-name assumptions. <a href="https://github.com/agonza1/agonza1.github.io/tree/master/demos/transferable-track" target="_blank" rel="noreferrer">Source on GitHub</a>.</footer>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
